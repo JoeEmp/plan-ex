@@ -1,0 +1,21 @@
+{
+  "meta": {
+    "title": "Plan review annotations",
+    "description": "Adds selection comments and a structured “Request changes” message to the plan preview, marks round-over-round changes in red, and shows each acceptance card as its own wrapping code block that can be annotated independently."
+  },
+  "annotate": {
+    "add": "Add comment",
+    "toggle": "Comments",
+    "panelTitle": "Comments",
+    "placeholder": "Write a comment…",
+    "sent": "Change request sent; waiting for the revised plan.",
+    "useSystemButton": "When ready, click “Request changes” on the review card"
+  },
+  "cards": {
+    "missing": "This plan has no acceptance-card code block (outcome / signal / stall criterion / stop action)."
+  },
+  "diff": {
+    "round": "Round {round}",
+    "legend": "Red marks what changed from the previous round"
+  }
+}

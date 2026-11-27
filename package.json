@@ -1,0 +1,55 @@
+{
+  "name": "@local/dsh-plugin-plan-ex",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Enhanced plan review for the Harness Web UI: selection comments, structured change requests, round-over-round red diffs, and each acceptance card in its own wrapping, independently annotatable code block.",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "icon": "./icon.svg",
+  "meta": {
+    "title": "Plan review annotations",
+    "description": "Enhanced plan review for the Harness Web UI: selection comments, structured change requests, round-over-round red diffs, and each acceptance card as its own wrapping, independently annotatable code block."
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/core.js",
+    "src/client.part.js",
+    "build.mjs",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "test/*.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-plan",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-resources",
+        "@deepseek-ai/dsh-client-ui-user-questions",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/core.test.mjs"
+  }
+}

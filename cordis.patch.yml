@@ -1,0 +1,7 @@
+# The web-app layer disables plan mode by default. This bundle ships the
+# enhanced plan review, so it takes the same row over and leaves it enabled.
+- id: plan-mode
+  disabled: false
+- insert:
+    - id: plan-ex
+      name: '@local/dsh-plugin-plan-ex'
