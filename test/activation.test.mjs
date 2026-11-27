@@ -246,6 +246,73 @@ test('each card is rendered as its own code block', async () => {
   assert.ok(pres.every(pre => pre.props['data-plan-ex-code'] === ''))
 })
 
+test('an incomplete card is flagged while a complete card stays quiet', async () => {
+  const source = readFileSync(join(root, 'client.js'), 'utf8')
+  let factory
+  const context = {
+    window: { __ModuleLoader__: { load(registration) { factory = registration.factory } } },
+    document: fakeDocument(),
+    setTimeout,
+    clearTimeout,
+    console,
+    requestAnimationFrame: callback => setTimeout(callback, 0),
+  }
+  vm.createContext(context)
+  vm.runInContext(source, context, { filename: 'client.js' })
+  const plugin = factory(() => React)
+  const registrations = []
+  plugin.apply(fakeContext(registrations, [], []))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  const preview = registrations.find(entry => entry.options.name === 'sidebar.right.pane.tab')
+  const markdown = '# T\n\n## 验收卡\n\n```\n卡1 · 完整\n完成条件：a\n收益信号：b\n停滞判据：c\n停后动作：d\n```\n\n```\n卡2 · 缺字段\n完成条件：e\n```\n'
+  const tree = preview.component({
+    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://plan/session-1/call-1' } } }),
+    useResource: () => ({ value: { callId: 'call-1', markdown, title: 'T' }, status: 'ready' }),
+    useSessionStatus: () => undefined,
+    sessionId: 'session-1',
+    loadPlans: async () => [],
+    t: key => key,
+  })
+  const pres = collectElements(tree, 'pre')
+  assert.equal(pres.length, 2)
+  assert.equal(pres[0].props['data-plan-ex-card-gap'], undefined)
+  assert.equal(pres[1].props['data-plan-ex-card-gap'], '收益信号 停滞判据 停后动作')
+  assert.match(flatten(tree).join(''), /cards\.incomplete/)
+})
+
+test('a plan whose cards are all complete has no incomplete note', async () => {
+  const source = readFileSync(join(root, 'client.js'), 'utf8')
+  let factory
+  const context = {
+    window: { __ModuleLoader__: { load(registration) { factory = registration.factory } } },
+    document: fakeDocument(),
+    setTimeout,
+    clearTimeout,
+    console,
+    requestAnimationFrame: callback => setTimeout(callback, 0),
+  }
+  vm.createContext(context)
+  vm.runInContext(source, context, { filename: 'client.js' })
+  const plugin = factory(() => React)
+  const registrations = []
+  plugin.apply(fakeContext(registrations, [], []))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  const preview = registrations.find(entry => entry.options.name === 'sidebar.right.pane.tab')
+  const markdown = '# T\n\n## 验收卡\n\n```\n卡1 · 完整\n完成条件：a\n收益信号：b\n停滞判据：c\n停后动作：d\n```\n'
+  const tree = preview.component({
+    useTabInfo: () => ({ tab: { navigation: { address: 'dsh-resource://plan/session-1/call-1' } } }),
+    useResource: () => ({ value: { callId: 'call-1', markdown, title: 'T' }, status: 'ready' }),
+    useSessionStatus: () => undefined,
+    sessionId: 'session-1',
+    loadPlans: async () => [],
+    t: key => key,
+  })
+  const pres = collectElements(tree, 'pre')
+  assert.equal(pres.length, 1)
+  assert.equal(pres[0].props['data-plan-ex-card-gap'], undefined)
+  assert.equal(flatten(tree).join('').includes('cards.incomplete'), false)
+})
+
 test('a legacy single code block with several cards is split into per-card blocks', async () => {
   const source = readFileSync(join(root, 'client.js'), 'utf8')
   let factory

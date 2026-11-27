@@ -222,6 +222,114 @@ window.__ModuleLoader__.load({
       return /完成条件[\s\S]*收益信号[\s\S]*停滞判据[\s\S]*停后动作/.test(markdown)
     }
 
+    /** Labels of the four lines every acceptance card carries, in required order. */
+    const CARD_FIELDS = ['完成条件', '收益信号', '停滞判据', '停后动作']
+
+    const CARD_HEAD = /^\s*卡\s*(\d+)\s*(?:[·・:：.、\-—]\s*)?(.*)$/
+    const CARD_LABEL = /^\s*(完成条件|收益信号|停滞判据|停后动作)\s*[：:]\s*(.*)$/
+
+    /**
+     * Read one acceptance card from the body of a fenced block.
+     *
+     * A card starts with `卡N · 名称` and carries the four labels in order. A block
+     * without the header is still read as a card when it holds at least one label.
+     * `gaps` lists the missing or empty fields in `CARD_FIELDS` order, so the
+     * preview can point the reviewer at the line that still needs work; `complete`
+     * is true only when all four lines have content.
+     *
+     * @returns the card, or undefined when the text has neither header nor label.
+     */
+    function readAcceptanceCard(text) {
+      const lines = String(text ?? '').split('\n')
+      let number
+      let title
+      const fields = new Map()
+      for (const line of lines) {
+        if (number === undefined) {
+          const head = CARD_HEAD.exec(line)
+          if (head !== null) {
+            number = Number(head[1])
+            title = head[2].trim()
+            continue
+          }
+        }
+        const label = CARD_LABEL.exec(line)
+        if (label !== null && !fields.has(label[1])) fields.set(label[1], label[2].trim())
+      }
+      if (number === undefined && fields.size === 0) return undefined
+      const gaps = CARD_FIELDS.filter(name => (fields.get(name) ?? '') === '')
+      return {
+        number,
+        title: title === '' ? undefined : title,
+        fields,
+        gaps,
+        complete: gaps.length === 0,
+      }
+    }
+
+    /**
+     * Split a fenced code block that holds several legacy `卡N` cards into one
+     * chunk per card, retaining 1-based source line numbers. Long cards from older
+     * plans stay individually annotatable this way.
+     *
+     * @returns the chunks, or undefined when the block is not a multi-card block.
+     */
+    function cardChunks(block) {
+      if (block === undefined || block.type !== 'code') return undefined
+      const text = String(block.text ?? '')
+      if (!CARD_FIELDS.some(name => text.includes(name))) return undefined
+      const lines = text.split('\n')
+      const starts = []
+      for (let index = 0; index < lines.length; index += 1) {
+        if (/^\s*卡\s*\d+\b/.test(lines[index])) starts.push(index)
+      }
+      if (starts.length < 2) return undefined
+      const contentStart = block.start + 1
+      const chunks = []
+      for (let index = 0; index < starts.length; index += 1) {
+        const from = starts[index]
+        let to = index + 1 < starts.length ? starts[index + 1] - 1 : lines.length - 1
+        while (to >= from && lines[to].trim() === '') to -= 1
+        if (to < from) continue
+        chunks.push({ text: lines.slice(from, to + 1).join('\n'), start: contentStart + from, end: contentStart + to })
+      }
+      if (starts[0] > 0) {
+        let to = starts[0] - 1
+        while (to >= 0 && lines[to].trim() === '') to -= 1
+        if (to >= 0) chunks.unshift({ text: lines.slice(0, to + 1).join('\n'), start: contentStart, end: contentStart + to })
+      }
+      return chunks.length > 1 ? chunks : undefined
+    }
+
+    /**
+     * Collect every acceptance card in plan Markdown, in source order.
+     *
+     * Cards are plain fenced blocks; a block that still holds several cards is
+     * split first. Tagged blocks (a mermaid diagram, for example) are not cards.
+     * Each result carries `position` (1-based card order), `number`/`title` from
+     * the `卡N` header, the four field values, `gaps`, `complete`, and its source
+     * line window.
+     */
+    function acceptanceCards(markdown) {
+      const cards = []
+      for (const block of parseBlocks(String(markdown ?? ''))) {
+        if (block.type !== 'code') continue
+        const chunks = cardChunks(block)
+        if (chunks !== undefined) {
+          for (const chunk of chunks) {
+            const card = readAcceptanceCard(chunk.text)
+            if (card === undefined) continue
+            cards.push({ ...card, position: cards.length + 1, start: chunk.start, end: chunk.end })
+          }
+          continue
+        }
+        const card = readAcceptanceCard(block.text)
+        if (card === undefined) continue
+        cards.push({ ...card, position: cards.length + 1, start: block.start, end: block.end })
+      }
+      return cards
+    }
+
     /**
      * Return the 0-based line indices of `current` that were not matched by an
      * LCS against `previous`. Deleted lines have no representation; modified and
@@ -667,6 +775,14 @@ window.__ModuleLoader__.load({
         'annotate.singleCodeBlock': '批注不能跨验收卡或代码块；请在一张卡内选择。',
         'annotate.failed': '发送失败：{message}',
         'cards.missing': '本计划未包含「验收卡」代码块（完成条件 / 收益信号 / 停滞判据 / 停后动作）。',
+        'cards.incomplete': '验收卡 {complete}/{total} 张完整：{detail}',
+        'cards.gap': '卡{card} 缺「{fields}」',
+        'cards.field.outcome': '完成条件',
+        'cards.field.signal': '收益信号',
+        'cards.field.stall': '停滞判据',
+        'cards.field.stop': '停后动作',
+        'cards.fieldSeparator': '、',
+        'cards.gapSeparator': '；',
         'diff.round': '第 {round} 轮',
         'diff.legend': '红色为相对上一轮的修改',
         'common.close': '关闭',
@@ -698,10 +814,27 @@ window.__ModuleLoader__.load({
         'annotate.singleCodeBlock': 'A comment cannot span acceptance cards or code blocks; select inside one card.',
         'annotate.failed': 'Could not send: {message}',
         'cards.missing': 'This plan has no acceptance-card code block (outcome / signal / stall criterion / stop action).',
+        'cards.incomplete': 'Acceptance cards complete: {complete}/{total} — {detail}',
+        'cards.gap': 'card {card} is missing {fields}',
+        'cards.field.outcome': 'completion condition',
+        'cards.field.signal': 'benefit signal',
+        'cards.field.stall': 'stall criterion',
+        'cards.field.stop': 'stop action',
+        'cards.fieldSeparator': ', ',
+        'cards.gapSeparator': '; ',
         'diff.round': 'Round {round}',
         'diff.legend': 'Red marks what changed from the previous round',
         'common.close': 'Close',
       },
+    }
+
+    // The four card labels are fixed product vocabulary; only their display
+    // name in the incomplete-card hint follows the active locale.
+    const CARD_FIELD_KEYS = {
+      '完成条件': 'cards.field.outcome',
+      '收益信号': 'cards.field.signal',
+      '停滞判据': 'cards.field.stall',
+      '停后动作': 'cards.field.stop',
     }
 
     const STYLE = `
@@ -731,6 +864,7 @@ window.__ModuleLoader__.load({
 .px-document a:hover{text-decoration:underline}
 .px-document code{font-family:var(--dsw-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);font-size:.9em;background:var(--dsw-alias-bg-layer-2);border-radius:4px;padding:.1em .3em}
 .px-document pre{margin:.6em 0;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);overflow:auto;line-height:1.55}
+.px-document pre[data-plan-ex-card-gap]{border-style:dashed;border-color:var(--dsw-alias-state-warn-primary)}
 .px-document pre code{background:none;padding:0;font-size:12.5px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
 .px-document table{border-collapse:collapse;margin:.7em 0;font-size:13px;display:block;overflow:auto}
 .px-document th,.px-document td{border:1px solid var(--dsw-alias-border-l1);padding:5px 9px;text-align:left;vertical-align:top}
@@ -741,6 +875,7 @@ window.__ModuleLoader__.load({
 .px-hit{background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 16%, transparent);border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .px-code .px-hit{background:none;color:var(--dsw-alias-state-error-primary);font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent)}
 .px-cards-missing{margin:0 0 18px;padding:8px 10px;border:1px dashed var(--dsw-alias-border-l2);border-radius:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.px-cards-incomplete{margin:0 0 18px;padding:8px 10px;border:1px dashed var(--dsw-alias-state-warn-primary);border-radius:8px;font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary)}
 .px-float{position:absolute;z-index:20;transform:translate(-50%,-100%);box-sizing:border-box;height:30px;padding:0 11px;border:none;border-radius:7px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font:inherit;font-size:12px;line-height:30px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18);white-space:nowrap}
 .px-float:hover{filter:brightness(1.06)}
 .px-panel{flex:none;width:clamp(240px,40%,340px);min-height:0;display:flex;flex-direction:column;border-left:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);box-sizing:border-box}
@@ -911,32 +1046,6 @@ window.__ModuleLoader__.load({
       return nodes
     }
 
-    function cardChunks(block) {
-      if (block.type !== 'code') return undefined
-      if (!/完成条件|收益信号|停滞判据|停后动作/.test(block.text)) return undefined
-      const lines = block.text.split('\n')
-      const starts = []
-      for (let index = 0; index < lines.length; index += 1) {
-        if (/^\s*卡\s*\d+\b/.test(lines[index])) starts.push(index)
-      }
-      if (starts.length < 2) return undefined
-      const contentStart = block.start + 1
-      const chunks = []
-      for (let index = 0; index < starts.length; index += 1) {
-        const from = starts[index]
-        let to = index + 1 < starts.length ? starts[index + 1] - 1 : lines.length - 1
-        while (to >= from && lines[to].trim() === '') to -= 1
-        if (to < from) continue
-        chunks.push({ text: lines.slice(from, to + 1).join('\n'), start: contentStart + from, end: contentStart + to })
-      }
-      if (starts[0] > 0) {
-        let to = starts[0] - 1
-        while (to >= 0 && lines[to].trim() === '') to -= 1
-        if (to >= 0) chunks.unshift({ text: lines.slice(0, to + 1).join('\n'), start: contentStart, end: contentStart + to })
-      }
-      return chunks.length > 1 ? chunks : undefined
-    }
-
     function renderBlock(block, key, changed, lineHits) {
       const className = []
       if (intersects(block.start, block.end, changed)) className.push('px-changed')
@@ -975,6 +1084,8 @@ window.__ModuleLoader__.load({
                 'data-plan-ex-code': '',
               }
               if (classes.length > 0) props.className = classes.join(' ')
+              const card = readAcceptanceCard(chunk.text)
+              if (card !== undefined && card.gaps.length > 0) props['data-plan-ex-card-gap'] = card.gaps.join(' ')
               const codeLines = String(chunk.text).split('\n').map((line, lineIndex) => {
                 const spans = lineHits?.get(chunk.start + lineIndex - 1)
                 return h('span', { key: lineIndex, className: 'px-line px-code' }, ...(spans === undefined ? [line] : renderTextLine(line, spans, `${key}-card-${index}-l${lineIndex}`)))
@@ -986,7 +1097,10 @@ window.__ModuleLoader__.load({
             const spans = lineHits?.get(block.start + lineIndex)
             return h('span', { key: lineIndex, className: 'px-line px-code' }, ...(spans === undefined ? [line] : renderTextLine(line, spans, `${key}-l${lineIndex}`)))
           })
-          return h('pre', { ...common, 'data-plan-ex-code': '' }, h('code', { className: block.lang === '' ? undefined : `language-${block.lang}` }, ...codeLines))
+          const props = { ...common, 'data-plan-ex-code': '' }
+          const card = readAcceptanceCard(block.text)
+          if (card !== undefined && card.gaps.length > 0) props['data-plan-ex-card-gap'] = card.gaps.join(' ')
+          return h('pre', props, h('code', { className: block.lang === '' ? undefined : `language-${block.lang}` }, ...codeLines))
         }
         case 'table':
           return h('div', { key, className: 'px-table-wrap' },
@@ -1115,7 +1229,22 @@ window.__ModuleLoader__.load({
         return () => controller.abort()
       }, [loadPlans, plan?.markdown, temporary, address])
 
+      // Cards are only actionable when they parse as fenced blocks; the
+      // summary below reads them. The missing-section note keeps the original
+      // section-level check, so a legacy heading alone is not flagged.
+      const cards = useMemo(() => plan === undefined ? [] : acceptanceCards(plan.markdown), [plan?.markdown])
       const hasCards = useMemo(() => plan === undefined ? false : hasAcceptanceSection(plan.markdown), [plan?.markdown])
+      // A card that misses a field cannot be verified; name every gap once at
+      // the top so the reviewer knows what to ask for before approving.
+      const cardGaps = useMemo(() => cards.filter(card => card.gaps.length > 0), [cards])
+      const cardGapsNote = useMemo(() => {
+        if (cardGaps.length === 0) return undefined
+        const detail = cardGaps.map(card => t('cards.gap', {
+          card: card.number ?? card.position,
+          fields: card.gaps.map(field => t(CARD_FIELD_KEYS[field] ?? field)).join(t('cards.fieldSeparator')),
+        })).join(t('cards.gapSeparator'))
+        return t('cards.incomplete', { complete: cards.length - cardGaps.length, total: cards.length, detail })
+      }, [cards, cardGaps, t])
       const series = useMemo(() => plan === undefined ? [] : planSeries(plans, plan.title), [plans, plan?.title])
       const currentIndex = useMemo(() => {
         if (plan === undefined) return -1
@@ -1278,6 +1407,9 @@ window.__ModuleLoader__.load({
       round !== undefined && round > 1 && !hasCards
         ? h('div', { className: 'px-cards-missing', role: 'note' }, t('cards.missing'))
         : null,
+      cardGapsNote === undefined
+        ? null
+        : h('div', { className: 'px-cards-incomplete', role: 'note', 'data-plan-ex-card-gaps': cardGaps.length }, cardGapsNote),
       h('div', { key: `plan-body:${bodyKey}` }, h(PlanDocument, { markdown: plan.markdown, changed, lineHits })))
 
       const panel = panelOpen

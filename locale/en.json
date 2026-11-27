@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Plan review annotations",
-    "description": "Adds selection comments and a structured “Request changes” message to the plan preview, marks round-over-round changes in red, and shows each acceptance card as its own wrapping code block that can be annotated independently."
+    "description": "Adds selection comments and a structured “Request changes” message to the plan preview, marks round-over-round changes in red, and shows each acceptance card as its own wrapping code block that can be annotated independently. Cards missing one of the four fields are flagged in the preview."
   },
   "annotate": {
     "add": "Add comment",

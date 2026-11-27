@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  acceptanceCards,
   buildSourceMap,
   charSpans,
   collectPlans,
@@ -14,6 +15,7 @@ import {
   parsePlanAddress,
   planSeries,
   planTitle,
+  readAcceptanceCard,
   submittedPlan,
 } from '../lib/core.js'
 
@@ -116,6 +118,70 @@ test('hasAcceptanceSection recognizes the card heading', () => {
   assert.equal(hasAcceptanceSection(PLAN), true)
   assert.equal(hasAcceptanceSection('# T\n\n正文'), false)
   assert.equal(hasAcceptanceSection('## Acceptance Cards\n'), true)
+})
+
+const CARD_PLAN = `# 登录改造
+
+## 验收卡
+
+\`\`\`
+卡1 · 批注定位
+完成条件：选中文字后出现「添加批注」按钮
+收益信号：定位耗时从 8 秒降到 2 秒
+停滞判据：连续 2 轮没有新的检查通过
+停后动作：标记阻塞并附失败用例
+\`\`\`
+
+\`\`\`
+卡2 · 差异高亮
+完成条件：新增行标红
+收益信号：
+停滞判据：连续 2 轮仍有漏标
+\`\`\`
+`
+
+test('readAcceptanceCard reads the header and four fields', () => {
+  const card = readAcceptanceCard('卡1 · 批注定位\n完成条件：出现按钮\n收益信号：8 秒降到 2 秒\n停滞判据：连续 2 轮\n停后动作：标记阻塞')
+  assert.equal(card.number, 1)
+  assert.equal(card.title, '批注定位')
+  assert.equal(card.fields.get('完成条件'), '出现按钮')
+  assert.deepEqual(card.gaps, [])
+  assert.equal(card.complete, true)
+  assert.equal(readAcceptanceCard('```js\nconst a = 1\n```'), undefined)
+})
+
+test('readAcceptanceCard reports empty and missing fields in card order', () => {
+  const card = readAcceptanceCard('卡2 · 差异高亮\n完成条件：新增行标红\n收益信号：\n停滞判据：连续 2 轮仍有漏标')
+  assert.deepEqual(card.gaps, ['收益信号', '停后动作'])
+  assert.equal(card.complete, false)
+})
+
+test('readAcceptanceCard accepts colon variants and a header without a title', () => {
+  const card = readAcceptanceCard('卡1\n完成条件: x\n收益信号:y\n停滞判据：z\n停后动作：w')
+  assert.equal(card.number, 1)
+  assert.equal(card.title, undefined)
+  assert.equal(card.complete, true)
+})
+
+test('acceptanceCards collects cards from separate blocks in source order', () => {
+  const cards = acceptanceCards(CARD_PLAN)
+  assert.deepEqual(cards.map(card => card.number), [1, 2])
+  assert.deepEqual(cards.map(card => card.complete), [true, false])
+  assert.deepEqual(cards[1].gaps, ['收益信号', '停后动作'])
+  assert.equal(cards[0].start, 5)
+  assert.equal(cards[0].end, 11)
+  assert.deepEqual(cards.map(card => card.position), [1, 2])
+})
+
+test('acceptanceCards splits a legacy block that holds several cards', () => {
+  const markdown = '## 验收卡\n\n```\n卡1\n完成条件：a\n收益信号：b\n停滞判据：c\n停后动作：d\n\n卡2\n完成条件：e\n收益信号：f\n停滞判据：g\n停后动作：h\n```\n'
+  const cards = acceptanceCards(markdown)
+  assert.deepEqual(cards.map(card => card.number), [1, 2])
+  assert.ok(cards.every(card => card.complete))
+})
+
+test('acceptanceCards ignores non-card fenced blocks', () => {
+  assert.deepEqual(acceptanceCards('# T\n\n```js\nconst x = 1\n```\n'), [])
 })
 
 test('diffLines marks only changed current lines', () => {

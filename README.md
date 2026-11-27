@@ -1,35 +1,156 @@
-# Plan review annotations
+# dsh-plugin-plan-ex — 计划审阅批注
 
-Enhanced plan review for the Harness Web UI. When a plan is presented for
-approval, the sidebar preview becomes an annotated draft:
+为 Harness Web UI 的**计划审批**补上一层“可批注、可对照、可验收”的审阅界面：
+计划不再是一段只读 Markdown，而是一份可以划词批注、按轮次看差异、按验收卡
+逐项挑刺的草稿。
 
-- Select text in the plan and use the floating **添加批注 / Add comment** button.
-- Each annotation appears in the side panel with its source range
-  (`Lx:cy ~ Lx:cy`) and a comment box.
-- Use the review card's own **要求修改 / Request changes** button. When the
-  preview holds annotations, that button sends one structured message to the
-  agent: `批注N:` / `引用：Lx:cy ~ Lx:cy` / `批注内容：…`. With no annotations
-  it keeps its original behavior (return to the composer). The side panel has
-  no separate send button.
-- From round 2 on, content changed since the previous round is red, and the
-  round number is shown in the header.
-- The `## 验收卡` section uses one plain fenced code block per card
-  (`完成条件 / 收益信号 / 停滞判据 / 停后动作`), so each card is an independent
-  selectable block. Long card lines wrap in the preview, and a legacy block
-  that still contains several `卡N` cards is split into per-card blocks when
-  rendered. An annotation must stay inside one code block/card; it cannot
-  span two cards or run from a normal section into a card.
+## 背景：把一份计划当成一次训练
 
-The Host half adds the plan-format guidance that asks the model for those
-acceptance cards and for precise handling of annotation ranges. The bundle's
-patch also takes over the `plan-mode` row that the Web layer disables by
-default, so `/plan` is available while this bundle is enabled.
+这个插件的设计借鉴了模型训练。一次训练要回答四个问题，缺一个就训不下去：
 
-## Build
+| 训练里的问题 | 计划里的对应物 | 验收卡字段 |
+|---|---|---|
+| 什么算学会？ | 可复现的终态与验证方法 | `完成条件` |
+| 变好了多少？奖励怎么算？ | 基线 → 目标，带测法 | `收益信号` |
+| 什么时候该停？ | 连续几轮没有可验证进展 | `停滞判据` |
+| 停下来之后怎么办？ | 标记阻塞 / 交用户 / 降级 / 拆小卡，并保留进度 | `停后动作` |
 
-`client.js` is assembled from `lib/core.js` and `src/client.part.js`:
+计划的其余部分（目标、步骤、风险）回答“怎么做”。**验收卡回答“怎么算做完、
+怎么算变好、什么时候放弃”**——没有这四行，计划只能被“感觉上同意”，执行阶段
+也只能靠感觉推进。计划可以讨论、可以改；验收卡也可以一轮轮长出来，但每一轮
+都要比上一轮更清楚：**含糊的卡不是被拒绝，而是下一轮要补的清单**。
+
+所以验收卡不是待办清单，而是这次执行的**评测集 + 奖励函数 + 早停策略**：
+
+- `完成条件` 是评测脚本，防“假完成”：测试全绿但用户没有变好，不算完成；
+- `收益信号` 是奖励函数，防“假变好”：指标好看但完成条件不过，也不算完成；
+- `停滞判据` 是 patience：连续几轮没有新的可验证进展就停，不靠情绪判断；
+- `停后动作` 是 checkpoint / fallback：停之前先保留进度，停之后知道谁做什么。
+
+这也是训练里最容易踩的两个坑——**过拟合**（只让测试过）和**奖励黑客**（只让
+指标好看）。一张卡同时要求“完成条件”和“收益信号”，计划才既做得完、又值得做。
+
+plan-ex 把这条主线做进产品：
+
+- Host 半让模型在计划里先写 `## 验收卡`，每张卡一个独立代码块；
+- Client 半把每张卡变成独立的批注目标，卡缺字段时直接在预览里标出来；
+- 审阅轮次 = 训练步：第 2 轮起，相对上一轮的改动标红，改了什么一眼可见；
+- 划词批注 = 人工反馈：批注按行/列精确回传给模型，点一次“要求修改”整批发出。
+
+## 忠告：正确认知是慢慢长出来的
+
+验收卡不是审批前必须一次性写对的答卷。真实工作里，正确的认知往往是一轮轮
+试出来的——技术选型、需求澄清、方案验证尤其如此。
+
+- 第一版可以“不完整但诚实”：不知道的基线写“待测”，没定的目标写“本轮先确认
+  X”；不要为了凑格式编数字，也不要把“待定”藏起来。
+- 每轮批注既是挑错，也是在**引导 AI 走正确的路径**：哪里理解偏了、哪个验收
+  条件其实不是用户要的、哪个指标才真正重要。模型应该据此更新验收卡，而不只是
+  改正文。
+- 卡可以慢慢长，但不能一直空着：探索阶段的卡允许“待测 + 下一步怎么测”，执行
+  阶段的卡才要求“完整 + 可判定”。预览里的缺字段提示是下一轮的议程，不是拒绝
+  提交的闸门。
+- 判断一张卡是否够好，不看它是否“填满”，而看它是否让下一步更确定：这轮做完，
+  我们能否回答一个之前回答不了的问题？能否少一个猜测？
+
+探索阶段的卡可以长这样——先把问题问对，再逐步把“好”写死：
+
+```
+卡1 · 选型
+完成条件：用同一份数据各跑一个 A/B 最小样例，记录冷启动耗时和内存，给出「哪个方案更稳」的结论
+收益信号：基线待测，本轮先测出两个方案的冷启动中位数；结论将决定选型（二值：选 A / 选 B）
+停滞判据：连续 2 轮拿不到可比较的数据，或两个方案都跑不出可复现结果
+停后动作：带已测数据回到用户，列出还缺的指标，再决定是否继续
+```
+
+## 验收卡
+
+`## 验收卡` 下每个需求点一张卡，一张卡一个无语言标记的代码块：
+
+```
+卡1 · 批注定位
+完成条件：在预览页选中正文后点「添加批注」，输入框出现在选区正下方且不遮挡原文；补充 test/anchor.test.mjs 覆盖选区偏移边界并全部通过
+收益信号：定位一条批注的耗时从当前实测约 8 秒降到 2 秒以内（10 次抽样取中位数）
+停滞判据：连续 2 轮（改动 → 复跑验收 → 记录结果）没有新的检查通过，或同一「选区偏移 > 5px」用例连续两次失败
+停后动作：标记阻塞并附失败用例与截图；当前分支留在原地，交用户决定放宽精度还是换锚定方案
+```
+
+| 字段 | 要写成什么 | 不算数 |
+|---|---|---|
+| `完成条件` | 终态 + 怎么验：命令、测试或页面操作 + 期望结果 | “功能正常”“确保可用”“优化一下” |
+| `收益信号` | 基线 → 目标 + 测法；探索期可写“基线待测，本轮先测”；无法量化时写二值判据 | “提升体验”“提高效率”这类没有数字的空话 |
+| `停滞判据` | 轮数 + 证据：同一失败用例、同一报错原文、没有新检查通过 | “感觉没进展” |
+| `停后动作` | 下一步谁做什么、东西留在哪；停前保存进度 | “继续努力”“再看看” |
+
+几条硬规则：
+
+- **一张卡只验一件事**，能被第三方独立判 pass/fail；两件事就拆两张卡。
+- 四行固定，不增删字段；每行写在一行内，便于批注和机器检查。
+- 探索阶段允许明确写“待测 / 待确认”，但必须写清下一轮怎么测、拿什么证据；不能留空。
+- 完成条件防“假完成”，收益信号防“假变好”，两者都要写；只写一个都会留下
+  钻空子的空间。
+- 基线未知时，先把“测出基线”写成第一张卡或第一步，不要在信号里编数字。
+- 卡按验证顺序排列；修改轮次里编号保持稳定，新增卡追加在末尾，不改旧编号。
+- 每张卡是一个独立代码块：可以单独划词批注；批注不能跨卡、跨代码块，也不能
+  从正文跨进卡里。
+
+预览对卡的处理：
+
+- 一张卡一个代码块，长行自动换行；旧计划把多张卡挤在同一个代码块里时，按
+  `卡N` 自动拆成独立块。
+- 缺字段（或字段为空）的卡会在预览顶部汇总提示，例如
+  `验收卡 2/3 张完整：卡2 缺「收益信号」`；该卡边框同时变为虚线，审阅者可以
+  直接在该卡内批注。
+
+## 效果
+
+第 2 轮预览：顶部汇总缺字段，卡 2 边框变虚线，正文红色标出相对上一轮的修改。
+缺字段提示是下一轮补卡的议程，不是拒绝提交的闸门。
+
+![缺字段汇总与虚线卡片](docs/01-card-gaps.png)
+
+在卡内划词批注，侧栏引用到具体行/列；底部提示用审阅卡上的「要求修改」发送。
+
+![批注侧栏与引用范围](docs/02-annotation.png)
+
+图片来源与可复现 fixture 见 [`../verify/README.md`](../verify/README.md)。
+
+## 功能
+
+- **划词批注**：在计划预览里选中文本，浮动「添加批注」；侧栏列出批注、引用
+  范围（`Lx:cy ~ Lx:cy`）和批注内容。
+- **结构化“要求修改”**：用审阅卡自带的「要求修改」按钮发送。有批注时，一次
+  发出 `批注N:` / `引用：…` / `批注内容：…`；没有批注时保持原行为（回到输入框）。
+  侧栏没有单独的发送按钮。
+- **按轮次对照**：头部显示当前轮次；第 2 轮起，相对上一轮的修改标红；行内能定位
+  到具体改动的字符，纯空白变化不标红。
+- **验收卡**：每张卡独立成块、自动换行、可单独批注；旧格式自动拆分；缺字段
+  的卡会被标出。
+- **计划模式引导**：Host 半在 `plan:policy` 之后追加计划格式要求（验收卡 +
+  精确处理批注范围）。bundle 的 patch 同时接管 Web 层默认禁用的 `plan-mode`
+  行，启用该 bundle 后 `/plan` 可用。
+
+## 实现
+
+| 文件 | 作用 |
+|---|---|
+| `index.js` | Host 半：向 plan 模式的 system prompt 注入验收卡与批注范围格式。 |
+| `lib/core.js` | 纯函数：解析计划块、验收卡、选区定位、行/字符 diff；无 React / DOM 依赖，直接单测。 |
+| `src/client.part.js` | Client 半：预览面板、批注侧栏、要求修改、轮次差异、缺字段提示。 |
+| `client.js` | 由 `build.mjs` 把 `lib/core.js` 拼进 `src/client.part.js` 生成。 |
+| `cordis.patch.yml` | 接管 `plan-mode` 行并插入本 bundle。 |
+
+## 构建与测试
 
 ```sh
-node build.mjs
-node --test test/*.test.mjs
+node build.mjs                 # 重新生成 client.js
+node --test test/*.test.mjs    # core + activation 测试
 ```
+
+修改 `lib/core.js` 或 `src/client.part.js` 后必须重新构建；只改 README 不需要。
+
+## 安装与生效
+
+本机 `web` profile 已以 link 方式安装本包。改完 Client 半执行 `node build.mjs`
+后刷新页面即可；只改 `index.js` 时需要通过 `plugin_manager` 的禁用/启用操作
+触发一次 Host HMR。只改 README 不需要任何重启。

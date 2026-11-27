@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Enhanced plan review for the Harness Web UI: selection comments, structured change requests, round-over-round red diffs, and each acceptance card in its own wrapping, independently annotatable code block.",
+  "description": "Enhanced plan review for the Harness Web UI: selection comments, structured change requests, round-over-round red diffs, one independently annotatable code block per acceptance card, and a preview flag for cards that miss a field.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -15,7 +15,7 @@
   "icon": "./icon.svg",
   "meta": {
     "title": "Plan review annotations",
-    "description": "Enhanced plan review for the Harness Web UI: selection comments, structured change requests, round-over-round red diffs, and each acceptance card as its own wrapping, independently annotatable code block."
+    "description": "Enhanced plan review for the Harness Web UI: selection comments, structured change requests, round-over-round red diffs, one independently annotatable code block per acceptance card, and a preview flag for cards that miss a field."
   },
   "files": [
     "index.js",
@@ -25,6 +25,7 @@
     "build.mjs",
     "cordis.patch.yml",
     "locale/*.json",
+    "docs/*.png",
     "icon.svg",
     "README.md",
     "test/*.mjs"
@@ -50,6 +51,6 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/core.test.mjs"
+    "test": "node --test test/*.test.mjs"
   }
 }
