@@ -8,7 +8,7 @@
  * on Harness Client packages.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-plugin-plan-ex',
+  id: 'dsh-plugin-plan-ex',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -743,7 +743,7 @@ window.__ModuleLoader__.load({
     }
 
     const NS = 'plan-ex'
-    const PREVIEW_ID = '@local/dsh-plugin-plan-ex'
+    const PREVIEW_ID = 'dsh-plugin-plan-ex'
     const annotationStore = new Map()
     let nextAnnotationId = 0
 

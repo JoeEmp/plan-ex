@@ -135,7 +135,7 @@ test('client bundle activates and registers the preview and its inject face', as
 
   assert.deepEqual(injections, ['sidebar.right.pane.tab', 'sidebar.right.pane.tab.title'])
   const keys = registrations.map(entry => entry.options.key)
-  assert.deepEqual(keys, ['@local/dsh-plugin-plan-ex', '@local/dsh-plugin-plan-ex'])
+  assert.deepEqual(keys, ['dsh-plugin-plan-ex', 'dsh-plugin-plan-ex'])
   assert.equal(tabTypes.length, 1)
   assert.equal(tabTypes[0].kind, 'plan')
   assert.equal(tabTypes[0].priority, undefined)

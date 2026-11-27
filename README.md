@@ -113,7 +113,7 @@ plan-ex 把这条主线做进产品：
 
 ![批注侧栏与引用范围](docs/02-annotation.png)
 
-图片来源与可复现 fixture 见 [`../verify/README.md`](../verify/README.md)。
+截图由本地 fixture 渲染生成，可在 `test/activation.test.mjs` 的构造用例中复现。
 
 ## 功能
 
@@ -151,6 +151,31 @@ node --test test/*.test.mjs    # core + activation 测试
 
 ## 安装与生效
 
-本机 `web` profile 已以 link 方式安装本包。改完 Client 半执行 `node build.mjs`
+### 在 dsh 里安装（推荐）
+
+本仓库是 **git-only bundle**：不发布到 npm，直接从 GitHub 安装。用 CLI：
+
+```sh
+dsh plugin add git+https://github.com/JoeEmp/plan-ex.git
+```
+
+或在 Web 侧栏 **插件** 页选择 **Add plugin**，填入仓库地址
+`https://github.com/JoeEmp/plan-ex`。安装后重启 dsh（或启用 HMR 时自动重载），
+计划预览即出现划词批注、轮次标红与验收卡分块。bundle 的 patch 同时接管 Web 层
+默认禁用的 `plan-mode` 行，装好后 `/plan` 可用。
+
+卸载：`dsh plugin remove dsh-plugin-plan-ex`。
+
+### 已接入 dsh.so 插件市场索引源
+
+添加索引源 `https://cdn.dsh.so/market/index.json`（配置方式见
+[dsh.so 索引源配置指南](https://www.dsh.so/zh/news/dsh-plugin-market-index-guide/)），
+在 **发现** 标签页搜索 `plan-ex` 即可直接浏览与安装。收录以 dsh.so 的安装验证与
+安全审计结论为准；条目按本仓库名 `dsh-plugin-plan-ex` 匹配安装状态。
+
+### 本地开发（link 方式）
+
+profile 以 link 方式安装本包时，改完 Client 半执行 `node build.mjs`
 后刷新页面即可；只改 `index.js` 时需要通过 `plugin_manager` 的禁用/启用操作
 触发一次 Host HMR。只改 README 不需要任何重启。
+

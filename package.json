@@ -1,9 +1,29 @@
 {
-  "name": "@local/dsh-plugin-plan-ex",
+  "name": "dsh-plugin-plan-ex",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Enhanced plan review for the Harness Web UI: selection comments, structured change requests, round-over-round red diffs, one independently annotatable code block per acceptance card, and a preview flag for cards that miss a field.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "plan-review",
+    "annotations",
+    "acceptance-cards",
+    "web-ui"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JoeEmp/plan-ex.git"
+  },
+  "bugs": {
+    "url": "https://github.com/JoeEmp/plan-ex/issues"
+  },
+  "homepage": "https://github.com/JoeEmp/plan-ex#readme",
+  "license": "MIT",
+  "engines": {
+    "dsh": ">=0.2.1-alpha.4"
+  },
   "main": "index.js",
   "exports": {
     ".": "./index.js",

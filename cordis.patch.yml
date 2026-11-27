@@ -4,4 +4,4 @@
   disabled: false
 - insert:
     - id: plan-ex
-      name: '@local/dsh-plugin-plan-ex'
+      name: 'dsh-plugin-plan-ex'
