@@ -46,6 +46,8 @@
     "cordis.patch.yml",
     "locale/*.json",
     "docs/*.png",
+    "screenshots.json",
+    "PUBLISHING.md",
     "icon.svg",
     "README.md",
     "test/*.mjs"
