@@ -6,6 +6,14 @@ dshmarket.com 的插件清单来自策展注册表
 官方 Discover 索引（`dsh-plugin-catalog`）同样取数于该注册表。**不要**向
 dsh-market/dsh-market 提条目 PR。
 
+## 状态：✅ 已提交（2026-11-29）
+
+- [x] 仓库已打 GitHub topic `dsh-plugin`
+- [x] 条目文件 `data/plugins/JoeEmp__plan-ex.yml` 已推送到 fork 分支 `add-plan-ex`
+- [x] PR [#19854](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/19854)
+      已开到上游注册表（open，mergeable，仅含条目文件一个文件的差异）
+- [ ] CI 校验与维护者审核合并（合并后站点与 dsh-market 自动收录）
+
 ## 收录前自查（已全部满足）
 
 - [x] `package.json` 声明 `dsh.bundle`（+ `dsh.client`，浏览器 UI 必需）
@@ -17,7 +25,7 @@ dsh-market/dsh-market 提条目 PR。
 
 ## 提交内容
 
-新建文件 `data/plugins/JoeEmp__plan-ex.yml`（仅此一个文件，勿动他人条目）：
+条目文件 `data/plugins/JoeEmp__plan-ex.yml`（已提交）：
 
 ```yaml
 url: https://github.com/JoeEmp/plan-ex
@@ -32,11 +40,12 @@ description:
 缺省时由维护者补；`category` 只能取注册表声明值（本插件为 `ui`）；文件名必须是
 `<owner>__<repo>.yml`。
 
-## 操作步骤
+## 已完成步骤
 
 1. GitHub 仓库页 → Add topic → 勾选 `dsh-plugin`。
-2. Fork `awesome-dsh-plugin/awesome-dsh-plugin`，新建上述文件，提交并开 PR。
-3. CI 会校验条目（数量、`dsh.bundle`、仓库年龄、lint），合并后 README 自动生成。
+2. Fork `awesome-dsh-plugin/awesome-dsh-plugin`，分支 `add-plan-ex` 写入条目文件并推送。
+3. PR [#19854](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/19854)
+   已开到上游注册表，等待维护者审核合并。
 
 ## 安装（收录后）
 
